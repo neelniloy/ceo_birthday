@@ -2,460 +2,397 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import '../controllers/app_webview_controller.dart';
-import 'dart:math' as math;
 
 class WebViewPage extends GetView<AppWebViewController> {
   const WebViewPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        return await _onWillPop();
+    return PopScope(
+      canPop: false, // Prevent default pop behavior
+      onPopInvoked: (bool didPop) async {
+        if (didPop) return;
+
+        HapticFeedback.lightImpact();
+        if (await controller.webViewController.canGoBack()) {
+          controller.goBack();
+        } else {
+          final shouldExit = await _showExitDialog();
+          if (shouldExit) {
+            // Choose one of these options:
+            SystemNavigator.pop(); // Closes the app
+            // OR
+            // Get.offAllNamed('/splash'); // Goes back to splash screen
+          }
+        }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F9FA),
-        appBar: _buildEnhancedAppBar(),
-        body: _buildEnhancedBody(),
-        floatingActionButton: _buildFloatingReloadButton(),
+        backgroundColor: const Color(0xFFFAFAFA),
+        appBar: _buildAppBar(),
+        body: _buildWebViewBody(),
       ),
     );
   }
 
-  Future<bool> _onWillPop() async {
-    // Add haptic feedback
-    HapticFeedback.lightImpact();
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      surfaceTintColor: Colors.transparent,
 
-    // Check if WebView can go back
-    if (await controller.webViewController.canGoBack()) {
-      controller.goBack();
-      return false; // Don't exit the app
-    } else {
-      // Show birthday-themed exit confirmation
-      return await _showEnhancedBirthdayExitDialog();
-    }
-  }
-
-  Future<bool> _showEnhancedBirthdayExitDialog() async {
-    return await Get.dialog<bool>(
-      AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(25),
-        ),
-        elevation: 20,
-        title: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Column(
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
-                  ),
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(
-                  child: Text(
-                    '🎂',
-                    style: TextStyle(fontSize: 35),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 15),
-              const Text(
-                'Leaving so soon?',
-                style: TextStyle(
-                  color: Color(0xFF2D3436),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 22,
-                ),
-              ),
-            ],
-          ),
-        ),
-        content: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      const Color(0xFF667EEA).withOpacity(0.1),
-                      const Color(0xFF764BA2).withOpacity(0.05),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Column(
-                  children: [
-                    Text(
-                      'The birthday celebration is still going on! 🎉',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Color(0xFF2D3436),
-                        fontWeight: FontWeight.w500,
-                        height: 1.4,
-                      ),
-                    ),
-                    SizedBox(height: 10),
-                    Text(
-                      'Are you sure you want to leave this special moment?',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Color(0xFF636E72),
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          Container(
-            width: double.infinity,
-            child: Column(
-              children: [
-                Container(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => Get.back(result: false),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF667EEA),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      elevation: 3,
-                    ),
-                    icon: const Text('🎈', style: TextStyle(fontSize: 18)),
-                    label: const Text(
-                      'Continue Celebrating!',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  child: TextButton(
-                    onPressed: () => Get.back(result: true),
-                    style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFF636E72),
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
-                    child: const Text(
-                      'End Party',
-                      style: TextStyle(fontSize: 14),
-                    ),
-                  ),
-                ),
-              ],
+      // Clean title
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Happy Birthday! 🎉',
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF333333),
             ),
           ),
+          Text(
+              'Zabin Tasnim 🎂',
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey.shade600,
+                fontWeight: FontWeight.w400,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
         ],
-      ),
-      barrierDismissible: false,
-    ) ?? false;
-  }
+      )
+          .animate()
+          .fadeIn(duration: const Duration(milliseconds: 600)),
 
-  PreferredSizeWidget _buildEnhancedAppBar() {
-    return AppBar(
-      title: Text(
-        'Happy Birthday Zabin Tasnim! 🎂',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 17,
-        ),
-      ),
-      backgroundColor: const Color(0xFF667EEA),
-      foregroundColor: Colors.white,
-      elevation: 0,
-      systemOverlayStyle: SystemUiOverlayStyle.light,
+      // Clean action buttons
       actions: [
-        Obx(() => IconButton(
-          icon: Icon(
-            controller.isLoading.value ? Icons.close : Icons.refresh,
-            size: 22,
-          ),
+        _buildActionButton(
+          icon: Icons.refresh,
           onPressed: () {
             HapticFeedback.lightImpact();
-            if (controller.isLoading.value) {
-              controller.stop();
-            } else {
-              controller.reload();
-            }
+            controller.reload();
           },
-        )),
-        IconButton(
-          icon: const Icon(Icons.share, size: 22),
+        ),
+        _buildActionButton(
+          icon: Icons.share_outlined,
           onPressed: () {
             HapticFeedback.lightImpact();
             controller.shareCurrentUrl();
           },
         ),
+        const SizedBox(width: 8),
       ],
+
+      // Clean progress bar
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(3),
+        child: Obx(() => controller.isLoading.value
+            ? Container(
+          height: 3,
+          child: LinearProgressIndicator(
+            value: controller.loadingProgress.value / 100,
+            backgroundColor: Colors.grey.shade200,
+            valueColor: const AlwaysStoppedAnimation<Color>(
+              Color(0xFF6366F1),
+            ),
+          ),
+        )
+            : const SizedBox.shrink()),
+      ),
     );
   }
 
-  Widget _buildEnhancedBody() {
+  Widget _buildActionButton({
+    required IconData icon,
+    required VoidCallback onPressed,
+  }) {
+    return IconButton(
+      icon: Icon(
+        icon,
+        color: const Color(0xFF333333),
+        size: 20,
+      ),
+      onPressed: onPressed,
+    );
+  }
+
+  Widget _buildWebViewBody() {
     return Obx(() {
       if (!controller.hasInternetConnection.value) {
         return _buildNoInternetView();
       }
 
-      // Clean WebView with proper scrolling
       return Container(
-        decoration: const BoxDecoration(
+        margin: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
           color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 20,
+              spreadRadius: 0,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: ClipRRect(
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(0),
-            topRight: Radius.circular(0),
+          borderRadius: BorderRadius.circular(16),
+          child: Stack(
+            children: [
+              WebViewWidget(controller: controller.webViewController),
+
+              // Loading overlay
+              Obx(() => controller.isLoading.value
+                  ? Container(
+                color: Colors.white.withOpacity(0.9),
+                child: const Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '🎁',
+                        style: TextStyle(fontSize: 40),
+                      ),
+                      SizedBox(height: 16),
+                      Text(
+                        'Loading your surprise...',
+                        style: TextStyle(
+                          color: Color(0xFF666666),
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+                  .animate()
+                  .fadeIn(duration: const Duration(milliseconds: 300))
+                  : const SizedBox.shrink()),
+            ],
           ),
-          child: WebViewWidget(controller: controller.webViewController),
         ),
-      );
-    });
-  }
-
-  Widget _buildFloatingReloadButton() {
-    return Obx(() {
-      // Only show during specific states
-      bool showStopButton = controller.isLoading.value;
-      bool showRefreshButton = !controller.hasInternetConnection.value;
-
-      if (!showStopButton && !showRefreshButton) {
-        return const SizedBox.shrink();
-      }
-
-      return TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 300),
-        builder: (context, value, child) {
-          return Transform.scale(
-            scale: value,
-            child: FloatingActionButton(
-              onPressed: () {
-                HapticFeedback.mediumImpact();
-                if (controller.isLoading.value) {
-                  // Stop loading
-                  controller.isLoading.value = false;
-                  controller.loadingProgress.value = 100;
-                } else {
-                  // Refresh page
-                  controller.reload();
-                }
-              },
-              backgroundColor: controller.isLoading.value
-                  ? Colors.red.shade400
-                  : const Color(0xFF667EEA),
-              foregroundColor: Colors.white,
-              elevation: 8,
-              child: Icon(
-                controller.isLoading.value ? Icons.stop : Icons.refresh,
-                size: 28,
-              ),
-            ),
-          );
-        },
       );
     });
   }
 
   Widget _buildNoInternetView() {
-    return RefreshIndicator(
-      onRefresh: () async {
-        HapticFeedback.lightImpact();
-        controller.reload();
-        await Future.delayed(const Duration(milliseconds: 500));
-      },
-      color: const Color(0xFF667EEA),
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: Container(
-          height: Get.height - kToolbarHeight - 100,
-          child: Center(
-            child: Container(
-              margin: const EdgeInsets.all(30),
-              padding: const EdgeInsets.all(30),
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.all(30),
+        padding: const EdgeInsets.all(30),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 20,
+              spreadRadius: 0,
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(25),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 20,
-                    spreadRadius: 5,
-                  ),
-                ],
+                color: Colors.grey.shade100,
+                shape: BoxShape.circle,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Animated no internet icon
-                  TweenAnimationBuilder(
-                    tween: Tween<double>(begin: 0, end: 1),
-                    duration: const Duration(seconds: 1),
-                    builder: (context, value, child) {
-                      return Transform.scale(
-                        scale: value,
-                        child: Container(
-                          width: 100,
-                          height: 100,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                const Color(0xFF667EEA).withOpacity(0.2),
-                                const Color(0xFF764BA2).withOpacity(0.1),
-                              ],
-                            ),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.wifi_off_rounded,
-                            size: 50,
-                            color: Color(0xFF636E72),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-
-                  const SizedBox(height: 25),
-
-                  const Text(
-                    'Oops! No Internet',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF2D3436),
-                    ),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  Text(
-                    'The birthday celebration needs an internet connection to continue!',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: const Color(0xFF636E72),
-                      height: 1.4,
-                    ),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  Text(
-                    'Pull down to refresh or tap the button below',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: const Color(0xFF636E72).withOpacity(0.8),
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-
-                  const SizedBox(height: 30),
-
-                  // Enhanced retry button
-                  Container(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        HapticFeedback.mediumImpact();
-                        controller.reload();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF667EEA),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        elevation: 5,
-                      ),
-                      icon: const Text('🎉', style: TextStyle(fontSize: 20)),
-                      label: const Text(
-                        'Rejoin the Party!',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  // Tips section
-                  Container(
-                    padding: const EdgeInsets.all(15),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF667EEA).withOpacity(0.05),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.lightbulb_outline,
-                              size: 16,
-                              color: const Color(0xFF667EEA),
-                            ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'Quick Tips:',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF667EEA),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          '• Check your WiFi or mobile data\n• Try moving to a better signal area\n• Contact your network provider if issues persist',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF636E72),
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              child: Icon(
+                Icons.wifi_off_rounded,
+                size: 40,
+                color: Colors.grey.shade600,
               ),
             ),
-          ),
+
+            const SizedBox(height: 20),
+
+            const Text(
+              'No internet connection',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF333333),
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Text(
+              'Please check your connection and try again',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey.shade600,
+              ),
+            ),
+
+            const SizedBox(height: 30),
+
+            Container(
+              width: double.infinity,
+              height: 48,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFF6366F1),
+                    Color(0xFF8B5CF6),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: ElevatedButton(
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  controller.reload();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                child: const Text(
+                  'Try Again',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  Future<bool> _showExitDialog() async {
+    final result = await Get.dialog<bool>(
+      AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        elevation: 20,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  shape: BoxShape.circle,
+                ),
+                child: const Center(
+                  child: Text(
+                    '👋',
+                    style: TextStyle(fontSize: 24),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              const Text(
+                'Leaving so soon?',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF333333),
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Text(
+                'Are you sure you want to end the celebration?',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+
+              const SizedBox(height: 30),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Get.back(result: false), // Stay - don't exit
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: Text(
+                        'Stay',
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(width: 12),
+
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [
+                            Color(0xFF6366F1),
+                            Color(0xFF8B5CF6),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: ElevatedButton(
+                        onPressed: () => Get.back(result: true), // Leave - exit
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                        ),
+                        child: const Text(
+                          'Leave',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      barrierDismissible: false, // Prevent dismissing by tapping outside
+    );
+
+    // Return true if user wants to exit, false otherwise
+    return result ?? false;
   }
 }

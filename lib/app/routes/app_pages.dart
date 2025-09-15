@@ -21,6 +21,7 @@ class AppPages {
       name: _Paths.WEBVIEW,
       page: () => const WebViewPage(),
       binding: WebViewBinding(),
+      transition: Transition.zoom,
     ),
   ];
 }

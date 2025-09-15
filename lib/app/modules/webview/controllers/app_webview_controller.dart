@@ -25,22 +25,7 @@ class AppWebViewController extends GetxController {
   }
 
   void _initializeWebView() {
-    // Check if we have a preloaded controller from splash
-    final preloadedController = Get.arguments?['preloadedController'];
-    final url = Get.arguments?['url'] ?? AppConstants.FIXED_URL;
-
-    if (preloadedController != null) {
-      // Use the preloaded controller
-      webViewController = preloadedController;
-      currentUrl.value = url;
-      isLoading.value = false;
-      loadingProgress.value = 100;
-      _updateNavigationState();
-      _updatePageTitle();
-    } else {
-      // Fallback: create new controller if preloaded one is not available
-      _createNewWebViewController(url);
-    }
+    _createNewWebViewController(AppConstants.FIXED_URL);
   }
 
   void _createNewWebViewController(String url) {
@@ -64,7 +49,8 @@ class AppWebViewController extends GetxController {
             _updatePageTitle();
           },
           onWebResourceError: (WebResourceError error) {
-            _showErrorSnackbar('Failed to load page: ${error.description}');
+            print('Failed to load page: ${error.description}');
+            //_showErrorSnackbar('Failed to load page: ${error.description}');
           },
           onNavigationRequest: (NavigationRequest request) {
             if (request.url.startsWith('mailto:') ||
